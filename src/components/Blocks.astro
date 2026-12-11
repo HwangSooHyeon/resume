@@ -1,0 +1,229 @@
+---
+import { Image } from 'astro:assets';
+import type { Block } from '../content/ko';
+import Clip from './Clip.astro';
+import Graph from './Graph.astro';
+
+interface Props {
+  blocks: Block[];
+  ui: Record<string, any>;
+}
+const { blocks, ui } = Astro.props;
+const WIDE = [640, 960, 1280, 1920];
+const HALF = [480, 720, 960, 1440];
+const WIDE_SIZES = '(min-width: 1240px) 1160px, 94vw';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// A moving drawing is an animated WebP in public/anim/: <name>.webp (1280px) and <name>-2x.webp (2560px).
+const animSet = (name: string) => `${base}/anim/${name}.webp 1280w, ${base}/anim/${name}-2x.webp 2560w`;
+---
+
+{
+  blocks.map((b) => {
+    switch (b.t) {
+      case 'p':
+        return <p>{b.text}</p>;
+      case 'h3':
+        return <h3>{b.text}</h3>;
+      case 'line':
+        return <p class="line">{b.text}</p>;
+      case 'quote':
+        return (
+          <blockquote class="quote">
+            <p>“{b.text}”</p>
+          </blockquote>
+        );
+      case 'pitch':
+        return (
+          <blockquote class="pitch">
+            <p>{b.text}</p>
+          </blockquote>
+        );
+      case 'link':
+        return (
+          <p class="out">
+            <a href={b.href} rel="noopener">{b.label}</a>
+          </p>
+        );
+      case 'details':
+        return (
+          <details class="more">
+            <summary>{b.summary}</summary>
+            {b.groups.map((g) => (
+              <section>
+                <h3>{g.org} <span>{g.meta}</span></h3>
+                <p>{g.lead}</p>
+                {g.points && <ul>{g.points.map((p) => <li>{p}</li>)}</ul>}
+                {g.items && (
+                  <dl>
+                    {g.items.map((it) => (
+                      <div>
+                        <dt>{it.name} <span>{it.meta}</span></dt>
+                        <dd>
+                          <p>{it.desc}</p>
+                          {it.points && <ul>{it.points.map((p) => <li>{p}</li>)}</ul>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            ))}
+          </details>
+        );
+      case 'photo':
+        return (
+          <figure class="media wide">
+            <Image src={b.src} alt={b.alt} widths={WIDE} sizes="(min-width: 1240px) 1160px, 94vw" quality={72} />
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'art':
+        return (
+          // With `anim`, the still drawing is the fallback: the moving one replaces it only for
+          // visitors who have not asked for reduced motion (and the page script drops it on data saving).
+          <figure class:list={['media wide', b.dark && 'themed']}>
+            {b.anim ? (
+              <picture class:list={[b.dark && 'on-light']}>
+                <source data-anim media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset={animSet(b.anim.light)} sizes={WIDE_SIZES} />
+                <Image src={b.src} alt={b.alt} widths={WIDE} sizes={WIDE_SIZES} quality={80} />
+              </picture>
+            ) : (
+              <Image class:list={[b.dark && 'on-light']} src={b.src} alt={b.alt} widths={WIDE} sizes={WIDE_SIZES} quality={80} />
+            )}
+            {b.dark &&
+              (b.anim?.dark ? (
+                <picture class="on-dark">
+                  <source data-anim media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset={animSet(b.anim.dark)} sizes={WIDE_SIZES} />
+                  <Image src={b.dark} alt={b.alt} widths={WIDE} sizes={WIDE_SIZES} quality={80} />
+                </picture>
+              ) : (
+                <Image class="on-dark" src={b.dark} alt={b.alt} widths={WIDE} sizes={WIDE_SIZES} quality={80} />
+              ))}
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'video':
+        return (
+          <figure class:list={['media', b.size ?? 'wide', b.dark && 'themed']}>
+            <Clip name={b.name} alt={b.alt} ratio={b.ratio} class={[b.dark && 'on-light', b.frame].filter(Boolean).join(' ') || undefined} />
+            {b.dark && <Clip name={b.dark} alt={b.alt} ratio={b.ratio} class={['on-dark', b.frame].filter(Boolean).join(' ')} />}
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'duo':
+        return (
+          <figure class="media wide duo">
+            <div class="grid">
+              <Clip name={b.video.name} alt={b.video.alt} ratio={b.video.ratio} />
+              <Image src={b.photo.src} alt={b.photo.alt} widths={HALF} sizes="(min-width: 760px) 40vw, 94vw" quality={72} />
+            </div>
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'trio':
+        return (
+          <figure class:list={['media wide trio', b.tall && `tall-${b.tall}`]}>
+            <div class="grid">
+              {b.items.map((it, i) => (
+                <Image src={it.src} alt={it.alt} widths={i === 0 && !b.tall ? WIDE : HALF} sizes={b.tall ? '(min-width: 760px) 52vw, 94vw' : i === 0 ? '(min-width: 760px) 62vw, 94vw' : '(min-width: 760px) 32vw, 94vw'} quality={72} />
+              ))}
+            </div>
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'pair':
+        return (
+          <figure class:list={['media wide pair', `portrait-${b.portrait}`]}>
+            <div class="grid">
+              {b.items.map((it) => (
+                <Image src={it.src} alt={it.alt} widths={HALF} sizes="(min-width: 760px) 60vw, 94vw" quality={72} />
+              ))}
+            </div>
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'shots':
+        return (
+          <figure class="media wide shots">
+            <div class="grid">
+              {b.items.map((it) => (
+                <Image src={it.src} alt={it.alt} quality={85} />
+              ))}
+            </div>
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'strip':
+        return (
+          <figure class="media wide strip">
+            <div class="row">
+              {b.items.map((it) => (
+                <Image src={it.src} alt={it.alt} quality={90} style={`--r: ${(it.src.width / it.src.height).toFixed(4)}`} />
+              ))}
+            </div>
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+      case 'numbers':
+        return (
+          <figure class="numbers">
+            <p>
+              <span aria-hidden="true">
+                <span class="from">{b.from}</span>
+                <span class="arrow">→</span>
+                <span class="to">{b.to}</span>
+              </span>
+              <span class="sr-only">{b.spoken}</span>
+            </p>
+            <figcaption>{b.label}</figcaption>
+          </figure>
+        );
+      case 'graph':
+        return (
+          <figure class="media wide">
+            <Graph
+              from={b.from}
+              label={(total: number) => ui.graphLabel(total, b.from)}
+              less={ui.graphLess}
+              more={ui.graphMore}
+              months={ui.months}
+              tableSummary={ui.graphTable}
+              dayTitle={ui.graphDay}
+              locale={ui.locale}
+            />
+            <figcaption>{b.caption}</figcaption>
+          </figure>
+        );
+      case 'screens':
+        return (
+          <figure class:list={['media wide screens', b.items.some((it) => 'dark' in it && it.dark) && 'themed']}>
+            <div class:list={['rail', b.size]} tabindex="0" role="group" aria-label={b.caption}>
+              {b.items.map((it) =>
+                'video' in it ? (
+                  it.dark ? (
+                    <>
+                      <Clip name={it.video} alt={it.alt} class="phone on-light" />
+                      <Clip name={it.dark} alt={it.alt} class="phone on-dark" />
+                    </>
+                  ) : (
+                    <Clip name={it.video} alt={it.alt} class="phone" />
+                  )
+                ) : it.dark ? (
+                  <>
+                    <Image src={it.src} alt={it.alt} class="phone on-light" widths={[300, 480, 600]} sizes="(min-width: 760px) 260px, 62vw" quality={80} />
+                    <Image src={it.dark} alt={it.alt} class="phone on-dark" widths={[300, 480, 600]} sizes="(min-width: 760px) 260px, 62vw" quality={80} />
+                  </>
+                ) : b.size === 'small' ? (
+                  // Older, low-resolution captures: shown small and never enlarged.
+                  <Image src={it.src} alt={it.alt} class="phone" quality={90} />
+                ) : (
+                  <Image src={it.src} alt={it.alt} class="phone" widths={[300, 480, 600]} sizes="(min-width: 760px) 260px, 62vw" quality={80} />
+                ),
+              )}
+            </div>
+            {b.caption && <figcaption>{b.caption}</figcaption>}
+          </figure>
+        );
+    }
+  })
+}

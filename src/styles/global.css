@@ -1,0 +1,1169 @@
+/*
+  One light and one dark theme. The page follows the visitor's system setting until
+  they pick one with the button in the top bar (html[data-theme], set by the page script).
+  Prose is set in a reading serif (MaruBuri); everything that is interface or
+  resume data is set in Pretendard. One accent: the yellow of the Camino waymarks.
+  Corner radius: 6px for media and buttons, 28px for phone screens only.
+*/
+
+@font-face {
+  font-family: 'MaruBuri';
+  src: url('../assets/fonts/MaruBuri-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'MaruBuri';
+  src: url('../assets/fonts/MaruBuri-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('../assets/fonts/Pretendard-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('../assets/fonts/Pretendard-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f2f3f0;
+  --ink: #16181a;
+  --muted: #59605d;
+  --line: #d5d9d3;
+  --accent: #e3ab00;
+  --on-photo: #f4f5f2;
+  /* contribution graph: one neutral hue, light to dark */
+  --g0: #e2e5df;
+  --g1: #b7beb8;
+  --g2: #89928c;
+  --g3: #535d58;
+  --g4: #1c2220;
+
+  --serif: 'MaruBuri', 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif;
+  --sans: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --measure: 34em;
+  --wide: 1160px;
+  --pad: clamp(1.25rem, 4vw, 3rem);
+  --gutter: 0px;
+  --radius: 6px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111312;
+  --ink: #e6e8e4;
+  --muted: #9aa19d;
+  --line: #2a2f2c;
+  /* dark theme: dim to bright */
+  --g0: #1d211f;
+  --g1: #39413d;
+  --g2: #5e6964;
+  --g3: #97a29c;
+  --g4: #e6e8e4;
+}
+
+/* Without scripts nothing sets data-theme: the page still follows the system setting. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #111312;
+    --ink: #e6e8e4;
+    --muted: #9aa19d;
+    --line: #2a2f2c;
+    --g0: #1d211f;
+    --g1: #39413d;
+    --g2: #5e6964;
+    --g3: #97a29c;
+    --g4: #e6e8e4;
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --gutter: min(13rem, 17%);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  /* Scroll bars (always visible with a mouse, and on Windows): keep the thumb,
+     drop the lighter strip and hairlines the browser draws behind it. */
+  scrollbar-color: color-mix(in srgb, var(--ink) 32%, transparent) transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.9;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (min-width: 760px) {
+  body {
+    font-size: 1.125rem;
+  }
+}
+
+img,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.28em;
+}
+
+a:hover {
+  text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.wrap {
+  width: min(var(--wide), 100% - 2 * var(--pad));
+  margin-inline: auto;
+}
+
+/* ---------- top bar ----------
+   It follows the scroll, so the language and the light or dark switch are always in reach.
+   Over the opening footage it is see-through; further down it takes the page colour (.on-page,
+   set by the page script). Without scripts it simply stays at the top of the page. */
+
+.top {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 4.25rem;
+  padding-inline: var(--pad);
+  border-bottom: 1px solid transparent;
+  color: var(--on-photo);
+  font-family: var(--sans);
+  font-size: 0.95rem;
+}
+
+.js .top {
+  position: fixed;
+}
+
+.top.on-page {
+  height: 3.25rem;
+  border-bottom-color: var(--line);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: saturate(1.5) blur(14px);
+  backdrop-filter: saturate(1.5) blur(14px);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .top.on-page {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* a link inside the page stops below the bar, not under it */
+.js {
+  scroll-padding-top: 3.25rem;
+}
+
+@media print {
+  .js .top {
+    position: absolute;
+  }
+}
+
+.top a {
+  text-decoration: none;
+}
+
+.top a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+}
+
+.top .name {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.top nav,
+.top-end {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+/* the other language, then the light and dark switch */
+.top .lang {
+  padding-left: 1.5rem;
+  border-left: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  line-height: 1.2;
+}
+
+.top .lang .short {
+  display: none;
+}
+
+.theme-toggle {
+  display: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 -0.625rem 0 -0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.js .theme-toggle {
+  display: grid;
+}
+
+.theme-toggle:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.theme-toggle:active {
+  transform: scale(0.94);
+}
+
+.theme-toggle .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.theme-toggle .icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the icon shows what a press switches to */
+.theme-toggle .to-light,
+:root[data-theme='dark'] .theme-toggle .to-dark {
+  display: none;
+}
+
+:root[data-theme='dark'] .theme-toggle .to-light {
+  display: block;
+}
+
+.top a {
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .top nav,
+  .top-end {
+    gap: 1rem;
+  }
+
+  .top .lang {
+    padding-left: 1rem;
+  }
+
+  .top .lang .full {
+    display: none;
+  }
+
+  .top .lang .short {
+    display: inline;
+  }
+}
+
+@media (max-width: 400px) {
+  .top {
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .top nav,
+  .top-end {
+    gap: 0.75rem;
+  }
+
+  .top .lang {
+    padding-left: 0.75rem;
+  }
+}
+
+/* too narrow for everything: the two buttons under the headline already lead to the same places */
+@media (max-width: 340px) {
+  .top nav {
+    display: none;
+  }
+
+  .top .lang {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* ---------- hero ---------- */
+
+.hero,
+.opener {
+  position: relative;
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+  background: #1a1d1c;
+  color: var(--on-photo);
+}
+
+.hero {
+  min-height: 100dvh;
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(12 14 13 / 0.78), rgb(12 14 13 / 0.18) 55%, rgb(12 14 13 / 0.28));
+}
+
+.hero-copy {
+  position: relative;
+  padding-block: 6rem clamp(3rem, 9vh, 5.5rem);
+}
+
+.hero h1 {
+  margin: 0;
+  max-width: 12em;
+  font-size: clamp(2.5rem, 7.2vw, 5.25rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+}
+
+.hero h1 span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.hero .intro {
+  margin: 1.25rem 0 0;
+  max-width: 30em;
+  font-family: var(--sans);
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
+  line-height: 1.6;
+}
+
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  margin: 2.25rem 0 0;
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.8rem 1.35rem;
+  border-radius: var(--radius);
+  background: var(--on-photo);
+  color: #16181a;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.25s var(--ease);
+}
+
+.button:hover {
+  transform: translateY(-2px);
+}
+
+.button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.quiet {
+  padding-block: 0.4rem;
+}
+
+/* ---------- chapters ---------- */
+
+.chapter {
+  padding-top: clamp(5rem, 12vw, 9rem);
+}
+
+.ch-head {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-bottom: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+.ch-head .num {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  align-self: start;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ch-head .num::before {
+  content: '';
+  width: 1.75rem;
+  height: 3px;
+  background: var(--accent);
+}
+
+.ch-head h2 {
+  margin: 0;
+  max-width: 18em;
+  font-size: clamp(1.65rem, 3.6vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 960px) {
+  .ch-head {
+    grid-template-columns: var(--gutter) 1fr;
+    gap: 0;
+  }
+
+  .ch-head .num {
+    padding-top: 1.05rem;
+  }
+}
+
+/* chapter that opens on footage */
+
+.opener {
+  min-height: min(78dvh, 46rem);
+  margin-bottom: clamp(2.5rem, 6vw, 4rem);
+}
+
+.opener .ch-head {
+  position: relative;
+  margin-bottom: 0;
+  padding-block: 8rem clamp(2rem, 6vh, 3.5rem);
+}
+
+.chapter:has(.opener) {
+  padding-top: clamp(5rem, 12vw, 9rem);
+}
+
+/* the candle rack: on a narrow screen keep the flames, not the dark wall, in frame */
+.ch-5 .cover {
+  object-position: 86% 50%;
+}
+
+/* ---------- prose ---------- */
+
+.prose > * {
+  max-width: var(--measure);
+  margin-left: var(--gutter);
+}
+
+.prose p {
+  margin-block: 0 1.35em;
+}
+
+.prose h3 {
+  margin-top: clamp(3rem, 7vw, 4.5rem);
+  margin-bottom: 1rem;
+  font-family: var(--sans);
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.prose .line {
+  max-width: 22em;
+  text-wrap: balance;
+  margin-block: clamp(2.5rem, 6vw, 4rem);
+  font-family: var(--sans);
+  font-size: clamp(1.55rem, 3.6vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.quote {
+  max-width: 24em;
+  margin-block: clamp(2.25rem, 5vw, 3.5rem);
+  margin-inline-end: 0;
+}
+
+.quote p {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 600;
+  line-height: 1.5;
+  text-indent: -0.45em;
+}
+
+.pitch {
+  margin-block: 2.25rem;
+  margin-inline-end: 0;
+  padding: 0.25rem 0 0.25rem 1.35rem;
+  border-left: 3px solid var(--accent);
+}
+
+.pitch p {
+  margin: 0;
+}
+
+.out {
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+
+.out a::after {
+  content: ' ↗';
+}
+
+.more {
+  margin-block: 2rem 0;
+  font-family: var(--sans);
+  font-size: 0.98rem;
+  line-height: 1.65;
+}
+
+.more summary,
+.graph-table summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* the folded list of work: one section per employer, one entry per project */
+.more section {
+  margin-top: 1.75rem;
+}
+
+.more section + section {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.more h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.08rem;
+  letter-spacing: 0;
+}
+
+.more h3 span,
+.more dt span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.more p {
+  margin: 0;
+}
+
+.more dl {
+  display: grid;
+  gap: 1.6rem;
+  margin: 1.6rem 0 0;
+}
+
+.more dt {
+  font-weight: 600;
+}
+
+.more dd {
+  margin: 0.4rem 0 0;
+}
+
+.more ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--muted);
+}
+
+/* two numbers that carry a chapter's turn: the earlier one quiet, the later one in full ink */
+.numbers {
+  margin-block: clamp(2.5rem, 6vw, 4rem);
+  margin-inline-end: 0;
+  font-family: var(--sans);
+}
+
+.numbers p {
+  margin: 0;
+  font-size: clamp(3.25rem, 12vw, 6rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.numbers .from {
+  color: var(--muted);
+}
+
+.numbers .arrow {
+  margin-inline: 0.12em;
+  color: var(--accent);
+  font-weight: 400;
+}
+
+.numbers figcaption {
+  margin-top: 0.9rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- media ---------- */
+
+.prose > .media {
+  max-width: none;
+  margin-left: 0;
+}
+
+/* a small or low-resolution clip stays inside the text column, never stretched wide */
+.prose > .media.column {
+  max-width: var(--measure);
+  margin-left: var(--gutter);
+}
+
+.media.column figcaption {
+  margin-left: 0;
+}
+
+.media {
+  margin-block: clamp(2.5rem, 6vw, 4rem);
+  margin-inline: 0;
+}
+
+.media img,
+.media video {
+  width: 100%;
+  border-radius: var(--radius);
+  background: var(--line);
+}
+
+/* a recording of a desktop app window (1276x816): rounded by 24px at that size, which hides the black the
+   recorder leaves outside the window's own corners; the hairline keeps a pale window off a pale page */
+.media video.window {
+  border-radius: 1.9% / 2.97%;
+  background: none;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.media figcaption {
+  max-width: var(--measure);
+  margin: 0.85rem 0 0 var(--gutter);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.media picture { display: block; }
+
+/* a drawn image or clip that has a light and a dark version: only the matching one is shown (and loaded) */
+.themed .on-dark { display: none; }
+:root[data-theme='dark'] .themed .on-light { display: none; }
+:root[data-theme='dark'] .themed .on-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .themed .on-light { display: none; }
+  :root:not([data-theme]) .themed .on-dark { display: block; }
+}
+.media .grid {
+  display: grid;
+  gap: 6px;
+}
+
+.media .grid > * {
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 760px) {
+  .duo .grid {
+    grid-template-columns: 1.778fr 1.333fr;
+  }
+
+  .trio .grid {
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .trio .grid > :first-child {
+    grid-row: span 2;
+  }
+
+  /* two landscapes stacked beside one portrait that runs the full height */
+  .trio.tall-last .grid {
+    grid-template-columns: 1fr 0.84fr;
+  }
+
+  .trio.tall-last .grid > :first-child {
+    grid-area: 1 / 1;
+  }
+
+  .trio.tall-last .grid > :nth-child(2) {
+    grid-area: 2 / 1;
+  }
+
+  .trio.tall-last .grid > :last-child {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .pair.portrait-first .grid {
+    grid-template-columns: 0.75fr 1.778fr;
+  }
+
+  .pair.portrait-last .grid {
+    grid-template-columns: 1.778fr 0.75fr;
+  }
+}
+
+/* screenshots of web pages: they start at the text edge and keep their own shape;
+   the hairline frame keeps a white page from dissolving into a light ground */
+.shots .grid {
+  gap: 12px;
+  margin-left: var(--gutter);
+}
+
+.shots .grid > * {
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+@media (min-width: 760px) {
+  .shots .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* a strip of small, low-resolution pictures of different shapes: every picture in a row
+   has the same height (--r is its width / height), the row wraps on a narrow screen,
+   and nothing grows past the size it still looks sharp at */
+.strip .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: var(--gutter);
+}
+
+.strip .row > * {
+  flex-grow: var(--r);
+  flex-shrink: 1;
+  flex-basis: calc(var(--r) * 13rem);
+  min-width: 0;
+  max-width: calc(var(--r) * 20rem);
+  height: auto;
+  aspect-ratio: var(--r);
+  border: 1px solid var(--line);
+}
+
+/* a strip right under a screenshot figure makes the same point: keep the two close */
+.prose > .shots + .strip {
+  margin-top: calc(1.75rem - clamp(2.5rem, 6vw, 4rem));
+}
+
+/* app screens */
+
+.rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: 0.5rem;
+  margin-left: var(--gutter);
+}
+
+.media .phone {
+  flex: 0 0 auto;
+  width: min(62vw, 13.5rem);
+  aspect-ratio: 1206 / 2442;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  scroll-snap-align: start;
+}
+
+/* older work screens: half-size captures, so they are shown small */
+.rail.small {
+  gap: 0.75rem;
+}
+
+.media .rail.small .phone {
+  width: min(40vw, 9.5rem);
+  aspect-ratio: 1 / 2;
+  border-radius: 18px;
+}
+
+/* contribution graph */
+
+.graph {
+  /* a cell never grows past 24px, so a calendar of a few months stays a few months wide */
+  max-width: calc(var(--weeks, 53) * 24px);
+  margin-left: var(--gutter);
+  font-family: var(--sans);
+}
+
+/* On a narrow screen the graph scrolls sideways. Starting from the right edge shows
+   the most recent months first; the drawing itself still reads left to right. */
+.graph-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  direction: rtl;
+}
+
+.graph-scroll svg {
+  direction: ltr;
+}
+
+.graph svg {
+  display: block;
+  width: 100%;
+  min-width: min(640px, calc(var(--weeks, 53) * 13px));
+  height: auto;
+}
+
+.g-month {
+  fill: var(--muted);
+  font-family: var(--sans);
+  font-size: 9px;
+}
+
+.g-l0 {
+  fill: var(--g0);
+  background: var(--g0);
+}
+.g-l1 {
+  fill: var(--g1);
+  background: var(--g1);
+}
+.g-l2 {
+  fill: var(--g2);
+  background: var(--g2);
+}
+.g-l3 {
+  fill: var(--g3);
+  background: var(--g3);
+}
+.g-l4 {
+  fill: var(--g4);
+  background: var(--g4);
+}
+
+.graph rect:hover {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.graph-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: 0.6rem;
+  font-size: 0.88rem;
+}
+
+.graph-meta p {
+  margin: 0;
+}
+
+.graph-total {
+  font-weight: 600;
+}
+
+.graph-legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+}
+
+.graph-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.graph-legend span:first-child {
+  margin-right: 0.35rem;
+}
+
+.graph-legend span:last-child {
+  margin-left: 0.35rem;
+}
+
+.graph-table {
+  margin-top: 0.9rem;
+  font-size: 0.88rem;
+}
+
+.graph-table table {
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-table th,
+.graph-table td {
+  padding: 0.15rem 1.5rem 0.15rem 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.graph-table td {
+  text-align: right;
+}
+
+/* ---------- contact and resume summary ---------- */
+
+.resume {
+  margin-top: clamp(4rem, 9vw, 7rem);
+  padding-block: clamp(3rem, 7vw, 5rem) clamp(4rem, 9vw, 7rem);
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.25rem;
+  margin: 0 0 clamp(3rem, 7vw, 5rem) var(--gutter);
+  padding: 0;
+  list-style: none;
+  font-size: clamp(1.25rem, 2.6vw, 1.7rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.summary {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.summary h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.9;
+}
+
+.career {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.55;
+}
+
+.career li {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.1rem;
+}
+
+.career .period {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.career .role {
+  font-weight: 600;
+}
+
+.career .detail {
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  gap: 1.1rem;
+  margin: clamp(2.5rem, 5vw, 3.5rem) 0 0;
+  line-height: 1.6;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+@media (min-width: 760px) {
+  .career li {
+    grid-template-columns: 11rem 12rem 1fr;
+    gap: 1.5rem;
+  }
+
+  .career .period {
+    font-size: 1rem;
+  }
+
+  .facts > div {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    gap: 1.5rem;
+  }
+
+  .facts dt {
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 960px) {
+  .summary {
+    grid-template-columns: var(--gutter) 1fr;
+    gap: 0;
+  }
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 2rem 3rem;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+}
+
+.foot a {
+  text-decoration: none;
+}
+
+.foot a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- motion ---------- */
+
+/* Changing the language (a new page) or light and dark is a short cross-fade, not a cut. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.45s;
+    animation-timing-function: ease;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .top {
+    transition:
+      height 0.3s var(--ease),
+      background-color 0.3s var(--ease),
+      border-color 0.3s var(--ease),
+      color 0.3s var(--ease);
+  }
+
+  /* The hero copy arrives after the footage, so the eye lands on the picture first. */
+  .hero-copy > * {
+    animation: rise 0.9s var(--ease) both;
+  }
+
+  .hero-copy > :nth-child(2) {
+    animation-delay: 0.12s;
+  }
+
+  .hero-copy > :nth-child(3) {
+    animation-delay: 0.24s;
+  }
+
+  /* Pictures ease in as they enter, so a long scroll reads as one walk and not a slideshow. */
+  @supports (animation-timeline: view()) {
+    .media {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 45%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}

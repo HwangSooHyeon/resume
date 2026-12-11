@@ -1,0 +1,35 @@
+---
+// A short, silent, looping clip. It never autoplays on its own: the script in the page
+// starts it when it scrolls into view, and leaves the poster still for visitors who
+// asked for reduced motion or data saving.
+// A clip with an empty `alt` is decoration behind a heading: it is hidden from screen readers.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+interface Props {
+  name: string;
+  alt: string;
+  ratio?: string;
+  class?: string;
+}
+const { name, alt, ratio, class: cls } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// A long clip can ship a lighter copy for narrow screens: public/video/<name>-s.mp4.
+const hasSmall = existsSync(join(process.cwd(), 'public', 'video', `${name}-s.mp4`));
+---
+
+<video
+  class:list={['clip', cls]}
+  style={ratio ? `aspect-ratio: ${ratio}` : undefined}
+  muted
+  loop
+  playsinline
+  preload="none"
+  poster={`${base}/video/${name}.jpg`}
+  aria-label={alt || undefined}
+  aria-hidden={alt ? undefined : 'true'}
+  data-clip
+>
+  {hasSmall && <source src={`${base}/video/${name}-s.mp4`} type="video/mp4" media="(max-width: 700px)" />}
+  <source src={`${base}/video/${name}.mp4`} type="video/mp4" />
+</video>

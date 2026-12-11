@@ -1,0 +1,22 @@
+{
+  "name": "resume",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "fonts": "node scripts/subset-fonts.mjs",
+    "dev": "npm run fonts && astro dev",
+    "build": "npm run fonts && astro build",
+    "preview": "astro preview",
+    "contributions": "node scripts/fetch-contributions.mjs"
+  },
+  "dependencies": {
+    "@kfonts/maruburi": "^0.1.0",
+    "astro": "^7.4.14",
+    "pretendard": "^1.3.9",
+    "sharp": "^0.35.6",
+    "subset-font": "^2.10.0"
+  },
+  "devDependencies": {
+    "@phosphor-icons/core": "^2.1.1"
+  }
+}
