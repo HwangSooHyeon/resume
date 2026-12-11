@@ -1,0 +1,337 @@
+---
+// The whole page, shared by every language. A page file passes its content and its path
+// under the site root ('' for Korean, 'en/' for English).
+import '../styles/global.css';
+import type { Chapter } from '../content/ko';
+import Blocks from '../components/Blocks.astro';
+import Clip from '../components/Clip.astro';
+import headlineFont from '../assets/fonts/MaruBuri-SemiBold.woff2?url';
+import uiFont from '../assets/fonts/Pretendard-Regular.woff2?url';
+import uiBoldFont from '../assets/fonts/Pretendard-SemiBold.woff2?url';
+import sunIcon from '@phosphor-icons/core/assets/regular/sun.svg?raw';
+import moonIcon from '@phosphor-icons/core/assets/regular/moon.svg?raw';
+
+interface Props {
+  path: string;
+  hero: Record<string, any>;
+  chapters: Chapter[];
+  closing: Record<string, any>;
+  ui: Record<string, any>;
+}
+const { path, hero, chapters, closing, ui } = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const url = (p: string) => new URL(`${base}/${p}`, Astro.site).href;
+const canonical = url(path);
+const otherHref = `${base}/${ui.other.path}`;
+const alternates = [
+  { lang: 'ko', href: url('') },
+  { lang: 'en', href: url('en/') },
+  { lang: 'x-default', href: url('') },
+];
+const ogImage = url('video/pyrenees-fog.jpg');
+---
+
+<!doctype html>
+<html lang={ui.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{ui.title}</title>
+    <meta name="description" content={ui.description} />
+    <link rel="canonical" href={canonical} />
+    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
+    <!-- Before the first paint: set the colour theme (the visitor's own pick if there is one, otherwise the
+         system setting), and when arriving from the other language, go back to the reader's place. -->
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var t = null;
+        try {
+          t = localStorage.getItem('theme');
+        } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        root.dataset.theme = t;
+        // With scripts on, the top bar follows the scroll and shows the light and dark switch (see .js in global.css).
+        root.classList.add('js');
+        // The cross-fade that brings this page in (arriving from the other language), if there is one.
+        addEventListener('pagereveal', function (e) {
+          window.__fade = e.viewTransition || null;
+        });
+
+        // The language link of the other page left the reader's place here (chapter and block number).
+        var place = null;
+        try {
+          place = JSON.parse(sessionStorage.getItem('place') || 'null');
+          sessionStorage.removeItem('place');
+        } catch (e) {}
+        if (!place || location.hash || Date.now() - place.at > 15000) return;
+        var y = null;
+        window.__toPlace = function () {
+          // After the first time, only settle again if the reader has not scrolled since.
+          if (y !== null && Math.abs(scrollY - y) > 4) return;
+          var section = document.getElementById(place.id);
+          if (!section) return;
+          var bar = document.querySelector('.top');
+          if (bar) bar.classList.add('on-page');
+          var prose = section.querySelector(':scope > .prose');
+          var spot = (prose && prose.children[place.index]) || section;
+          spot.scrollIntoView({ behavior: 'instant', block: 'start' });
+          y = scrollY;
+        };
+        // Hold the first frame until the whole page is parsed, then move there before it is drawn,
+        // so the cross-fade between the two languages happens in place.
+        var hold = document.createElement('link');
+        hold.setAttribute('rel', 'expect');
+        hold.setAttribute('href', '#page-end');
+        hold.setAttribute('blocking', 'render');
+        document.head.appendChild(hold);
+        addEventListener('pagereveal', window.__toPlace, { once: true });
+      })();
+    </script>
+    <meta name="color-scheme" content="light dark" />
+    <!-- The page is indexed as text; its photos stay out of image search. -->
+    <meta name="robots" content="noimageindex" />
+    <meta name="theme-color" content="#f2f3f0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={ui.ogLocale} />
+    <meta property="og:title" content={ui.title} />
+    <meta property="og:description" content={ui.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- The PNG is for browsers that do not take an SVG icon; the last one is the home-screen icon on iOS. -->
+    <link rel="icon" href={`${base}/favicon-32.png`} type="image/png" sizes="32x32" />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
+    {[headlineFont, uiFont, uiBoldFont].map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
+    <link rel="preload" as="image" href={`${base}/video/pyrenees-fog.jpg`} fetchpriority="high" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="#top">{ui.name}</a>
+      <div class="top-end">
+        <nav aria-label={ui.navLabel}>
+          <a href="#story">{ui.navStory}</a>
+          <a href="#resume">{ui.navResume}</a>
+        </nav>
+        <a class="lang" href={otherHref} lang={ui.other.lang} hreflang={ui.other.lang} aria-label={ui.other.label}>
+          <span class="full" aria-hidden="true">{ui.other.label}</span>
+          <span class="short" aria-hidden="true">{ui.other.short}</span>
+        </a>
+        <!-- Shown only with scripts on (.js): without them the page follows the system setting. -->
+        <button class="theme-toggle" type="button" data-theme-toggle data-to-dark={ui.themeToDark} data-to-light={ui.themeToLight} aria-label={ui.themeToDark}>
+          <span class="icon to-dark" aria-hidden="true"><Fragment set:html={moonIcon} /></span>
+          <span class="icon to-light" aria-hidden="true"><Fragment set:html={sunIcon} /></span>
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <Clip name="pyrenees-fog" alt={hero.videoAlt} class="cover" />
+        <div class="scrim"></div>
+        <div class="wrap hero-copy">
+          <h1>{hero.headline.map((part) => <span>{part} </span>)}</h1>
+          <p class="intro">{hero.intro}</p>
+          <p class="hero-links">
+            <a class="button" href="#story">{hero.read}</a>
+            <a class="quiet" href="#resume">{hero.resume}</a>
+          </p>
+        </div>
+      </section>
+
+      <div id="story">
+        {
+          chapters.map((c) => (
+            <section class:list={['chapter', `ch-${c.num}`]} id={`ch-${c.num}`}>
+              {c.opener ? (
+                <header class="opener">
+                  <Clip name={c.opener} alt="" class="cover" />
+                  <div class="scrim" />
+                  <div class="wrap ch-head">
+                    <span class="num">{c.num}</span>
+                    <h2>{c.title}</h2>
+                  </div>
+                </header>
+              ) : (
+                <header class="wrap ch-head">
+                  <span class="num">{c.num}</span>
+                  <h2>{c.title}</h2>
+                </header>
+              )}
+              <div class="wrap prose">
+                <Blocks blocks={c.blocks} ui={ui} />
+              </div>
+            </section>
+          ))
+        }
+      </div>
+
+      <section class="resume" id="resume">
+        <div class="wrap">
+          <ul class="contact">
+            {closing.links.map((l) => (
+              <li>
+                <a href={l.href.startsWith('/') ? `${base}${l.href}` : l.href} rel="noopener">{l.label}</a>
+              </li>
+            ))}
+          </ul>
+          <div class="summary">
+            <h2>{closing.summaryTitle}</h2>
+            <div class="summary-body">
+              <ol class="career">
+                {closing.career.map((r) => (
+                  <li>
+                    <span class="period">{r.period}</span>
+                    <span class="role">{r.role}</span>
+                    <span class="detail">{r.detail}</span>
+                  </li>
+                ))}
+              </ol>
+              <dl class="facts">
+                {closing.facts.map((f) => (
+                  <div>
+                    <dt>{f.label}</dt>
+                    <dd>{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap foot" id="page-end">
+      <span>{ui.footer}</span>
+      <a href={otherHref} lang={ui.other.lang} hreflang={ui.other.lang}>{ui.other.label}</a>
+    </footer>
+
+    <script>
+      // Colour theme: follows the system until the visitor picks one; the pick is remembered on this device.
+      const root = document.documentElement;
+      const systemDark = matchMedia('(prefers-color-scheme: dark)');
+      const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const picked = () => {
+        try {
+          const t = localStorage.getItem('theme');
+          return t === 'light' || t === 'dark' ? t : null;
+        } catch {
+          return null;
+        }
+      };
+      const paint = (theme: string) => {
+        root.dataset.theme = theme;
+        document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+          m.removeAttribute('media');
+          m.content = theme === 'dark' ? '#111312' : '#f2f3f0';
+        });
+        toggle?.setAttribute('aria-label', (theme === 'dark' ? toggle.dataset.toLight : toggle.dataset.toDark) ?? '');
+      };
+      paint(root.dataset.theme ?? (systemDark.matches ? 'dark' : 'light'));
+      // A change of theme is a short cross-fade of the whole page where the browser can do it
+      // (and the visitor has not asked for less motion); otherwise it is immediate.
+      type Fade = { skipTransition(): void; finished: Promise<unknown> };
+      const fades = window as Window & { __fade?: Fade | null };
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      const change = (theme: string) => {
+        const start = (document as Document & { startViewTransition?: (update: () => void) => Fade }).startViewTransition;
+        if (calm.matches || !start) return paint(theme);
+        const fade = start.call(document, () => paint(theme));
+        fades.__fade = fade;
+        fade.finished.catch(() => {}).then(() => {
+          if (fades.__fade === fade) fades.__fade = null;
+        });
+      };
+      // While the page cross-fades, the browser sends a click to the root element, not to what is
+      // under the pointer. End the fade and hand the click to the element that was meant.
+      addEventListener('click', (e) => {
+        const fade = fades.__fade;
+        if (!fade || e.target !== root) return;
+        fades.__fade = null;
+        fade.skipTransition();
+        const meant = document.elementFromPoint(e.clientX, e.clientY);
+        if (meant instanceof HTMLElement && meant !== root) meant.click();
+        else meant?.closest<HTMLElement>('a, button, summary')?.click();
+      });
+      toggle?.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try {
+          // Picking what the system already says goes back to following the system.
+          if (next === (systemDark.matches ? 'dark' : 'light')) localStorage.removeItem('theme');
+          else localStorage.setItem('theme', next);
+        } catch {}
+        change(next);
+      });
+      systemDark.addEventListener('change', (e) => {
+        if (!picked()) change(e.matches ? 'dark' : 'light');
+      });
+
+      // The top bar follows the scroll. Over the opening footage it is see-through;
+      // once that footage has scrolled away it takes the page colour.
+      const bar = document.querySelector<HTMLElement>('.top');
+      const hero = document.querySelector('.hero');
+      if (bar && hero) {
+        new IntersectionObserver(([e]) => bar.classList.toggle('on-page', !e.isIntersecting), {
+          rootMargin: `-${bar.offsetHeight}px 0px 0px 0px`,
+        }).observe(hero);
+      }
+
+      // Switching language keeps the reader's place. Both languages have the same chapters and
+      // the same blocks in the same order, so "chapter 6, block 12" means the same spot in each.
+      // The spot travels in sessionStorage and is read by the script in <head> of the other page;
+      // only when storage is unavailable does the link fall back to the chapter's own anchor.
+      const PLACE = 'place';
+      const topEdge = () => (bar?.offsetHeight ?? 0) + 12;
+      const lastAbove = (els: Element[]) => els.filter((el) => el.getBoundingClientRect().top <= topEdge()).at(-1);
+      document.querySelectorAll<HTMLAnchorElement>('a[hreflang]').forEach((a) =>
+        a.addEventListener('click', () => {
+          const section = lastAbove([...document.querySelectorAll('.chapter, #resume')]);
+          if (!section) return;
+          const block = lastAbove([...section.querySelectorAll(':scope > .prose > *')]);
+          const index = block ? [...block.parentElement!.children].indexOf(block) : -1;
+          try {
+            sessionStorage.setItem(PLACE, JSON.stringify({ id: section.id, index, at: Date.now() }));
+          } catch {
+            a.hash = section.id;
+          }
+        }),
+      );
+      // Arriving: the script in <head> goes to the place before the first frame where the browser
+      // supports it. Here it runs once more for browsers that do not, and again when loading ends,
+      // in case late layout (a font arriving) moved the spot.
+      const toPlace = (window as Window & { __toPlace?: () => void }).__toPlace;
+      if (toPlace) {
+        toPlace();
+        if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(toPlace), { once: true });
+      }
+
+      // Clips play only while on screen. Visitors who asked for less motion or less data
+      // keep the still poster and get ordinary controls instead.
+      const clips = document.querySelectorAll<HTMLVideoElement>('[data-clip]');
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches || conn?.saveData === true;
+      // A moving drawing (animated WebP) already falls back to its still for reduced motion;
+      // on data saving, drop the moving source before the lazy image loads.
+      if (conn?.saveData === true) document.querySelectorAll('source[data-anim]').forEach((s) => s.remove());
+      if (still) {
+        // Background footage stays a still picture; clips inside the story get controls.
+        clips.forEach((v) => (v.controls = !v.classList.contains('cover')));
+      } else {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              const v = e.target as HTMLVideoElement;
+              if (e.isIntersecting) v.play().catch(() => {});
+              else v.pause();
+            }
+          },
+          { rootMargin: '160px 0px', threshold: 0.05 },
+        );
+        clips.forEach((v) => io.observe(v));
+      }
+    </script>
+  </body>
+</html>

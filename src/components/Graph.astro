@@ -1,0 +1,88 @@
+---
+// GitHub contribution calendar, drawn at build time from src/data/contributions.json.
+// `from` (YYYY-MM-DD) starts the calendar there instead of a full year back.
+// One neutral hue, light to dark (dark theme: dim to bright). Each cell carries its own
+// tooltip, and a month-by-month table sits behind a disclosure for readers who want numbers.
+import data from '../data/contributions.json';
+
+interface Props {
+  from?: string;
+  label: (total: number) => string;
+  less: string;
+  more: string;
+  months: string[];
+  tableSummary: string;
+  dayTitle: (date: string, count: number) => string;
+  locale: string;
+}
+const { from, label, less, more, months, tableSummary, dayTitle, locale } = Astro.props;
+
+const CELL = 12;
+const GAP = 2;
+const STEP = CELL + GAP;
+const TOP = 18;
+const weeks = (from ? data.weeks.map((w) => w.filter((d) => d.date >= from)) : data.weeks).filter((w) => w.length > 0);
+const total = weeks.flat().reduce((sum, d) => sum + d.count, 0);
+const heading = label(total);
+const height = TOP + 7 * STEP - GAP;
+
+// A month label goes above the first week that starts in that month.
+const monthLabels: { x: number; text: string }[] = [];
+let prev = -1;
+weeks.forEach((week, i) => {
+  const m = Number(week[0].date.slice(5, 7)) - 1;
+  if (m !== prev) {
+    if (i > 0 || week.length === 7 || Boolean(from)) monthLabels.push({ x: i * STEP, text: months[m] });
+    prev = m;
+  }
+});
+// A month that starts in the last columns still gets its label: the drawing is widened to fit it.
+const LABEL_ROOM = 34;
+const lastLabel = monthLabels.at(-1);
+const width = Math.max(weeks.length * STEP - GAP, lastLabel ? lastLabel.x + LABEL_ROOM : 0);
+
+const byMonth = new Map<string, number>();
+for (const week of weeks) for (const d of week) byMonth.set(d.date.slice(0, 7), (byMonth.get(d.date.slice(0, 7)) ?? 0) + d.count);
+const rows = [...byMonth.entries()].map(([ym, count]) => ({ ym: `${ym.slice(0, 4)}.${ym.slice(5)}`, count }));
+---
+
+<div class="graph" style={`--weeks: ${weeks.length}`}>
+  <div class="graph-scroll" tabindex="0" role="group" aria-label={heading}>
+    <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={heading}>
+      {monthLabels.map((m) => <text x={m.x} y="10" class="g-month">{m.text}</text>)}
+      {
+        weeks.map((week, i) =>
+          week.map((d) => {
+            const dow = new Date(`${d.date}T00:00:00Z`).getUTCDay();
+            return (
+              <rect x={i * STEP} y={TOP + dow * STEP} width={CELL} height={CELL} rx="2" class={`g-l${d.level}`}>
+                <title>{dayTitle(d.date, d.count)}</title>
+              </rect>
+            );
+          }),
+        )
+      }
+    </svg>
+  </div>
+  <div class="graph-meta">
+    <p class="graph-total">{heading}</p>
+    <p class="graph-legend" aria-hidden="true">
+      <span>{less}</span>
+      {[0, 1, 2, 3, 4].map((l) => <i class={`g-l${l}`} />)}
+      <span>{more}</span>
+    </p>
+  </div>
+  <details class="graph-table">
+    <summary>{tableSummary}</summary>
+    <table>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.ym}</th>
+            <td>{r.count.toLocaleString(locale)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+</div>

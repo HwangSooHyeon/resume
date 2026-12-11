@@ -1,0 +1,47 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+
+# Never run two deployments to gh-pages at the same time.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    # The deploy step pushes the built site to the gh-pages branch.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # GitHub Pages serves the gh-pages branch ("deploy from a branch" mode),
+      # the same way the earlier Flutter site was published. The push uses the
+      # token GitHub issues for this run, so no stored personal token can expire.
+      # This action is not GitHub's own and receives a token that can write to the
+      # repository, so it is pinned to the exact commit of a release instead of a
+      # tag that can be moved. To update: replace the hash and the version together.
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist
+          publish_branch: gh-pages
