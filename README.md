@@ -41,13 +41,17 @@ Requires Node 24.
 - `npm run fonts` keeps only the glyphs the site uses from MaruBuri and Pretendard
   (about 800 KB per weight down to about 70 KB). It runs before `dev` and `build`.
 - `GITHUB_TOKEN=$(gh auth token) npm run contributions` refreshes the contribution data.
-  The deploy workflow also runs it before each build.
+  The deploy workflow also runs it before each build. Its days may sit one square apart from
+  the committed ones (a different time zone for the day boundary).
 
 ## Deploy
 
 Pushing to `main` builds the site and publishes `dist/` to the `gh-pages` branch
 (see `.github/workflows/deploy.yml`). The same workflow runs once a day, so the
-contribution graph grows by a day without a new commit.
+contribution graph grows by a day without a new commit. When the daily run cannot
+refresh the data it fails and the site stays as it was. GitHub turns scheduled workflows
+off in a public repository that has had no activity for 60 days; turn it on again from
+the Actions tab.
 
 ## Credits
 

@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-  # Once a day (00:20 in Korea), so the contribution graph reaches today without a new commit.
+  # Once a day (00:20 in Korea), so the contribution graph grows by a day without a new commit.
   schedule:
     - cron: '20 15 * * *'
   # And by hand, from the Actions tab.
@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    # A run started by hand on another branch would publish that branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # The deploy step pushes the built site to the gh-pages branch.
     permissions:
@@ -35,10 +37,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The graph is drawn from src/data/contributions.json. Fetch today's numbers first; when
-      # GitHub cannot be reached or the answer looks wrong, the committed file is used as it is.
+      # The graph is drawn from src/data/contributions.json. Fetch today's numbers first.
+      # The fetched file is not committed, so the committed one grows old. When the refresh fails
+      # (GitHub cannot be reached, or the answer looks wrong):
+      # - on the daily run and a run by hand, the run stops there. The site keeps the last deploy
+      #   and its graph, and the failed run is reported to the owner.
+      # - after a push, the build goes on with the committed file, so that the change is still
+      #   published. The graph then ends where that file ends until the next daily run.
       - name: Refresh contribution data
-        continue-on-error: true
+        continue-on-error: ${{ github.event_name == 'push' }}
         run: npm run contributions
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

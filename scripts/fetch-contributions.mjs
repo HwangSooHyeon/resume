@@ -1,8 +1,11 @@
 // Refreshes src/data/contributions.json from the GitHub GraphQL API.
 // Usage: GITHUB_TOKEN=... npm run contributions   (locally: GITHUB_TOKEN=$(gh auth token))
-// The committed JSON is what the site builds from, so a build never depends on the network.
-// The deploy workflow runs this before each build (daily, too) so the graph reaches today;
-// if it fails there, the build goes on with the committed file.
+// The committed JSON is what a local build uses, so a local build never depends on the network.
+// The deploy workflow runs this before each build (daily, too) so the graph grows by a day; what
+// it does when this fails is in .github/workflows/deploy.yml.
+// The days are GitHub's: with a personal token they follow the time zone set in that account, and
+// the token of a workflow run most likely gets them in UTC, as a visitor who is not logged in sees
+// the profile. A contribution made near midnight can therefore sit one square apart in the two.
 import { readFile, writeFile } from 'node:fs/promises';
 
 const login = 'HwangSooHyeon';
@@ -54,6 +57,11 @@ for (let from = Date.parse(`${SINCE}T00:00:00Z`); from < first; from += 365 * DA
   const part = await calendar(new Date(from).toISOString(), new Date(to).toISOString());
   earlier.push(...part.days.filter((d) => d.date >= SINCE && d.date < days[0].date));
 }
+// GitHub shades each answer on its own scale (the busiest days of that answer are the darkest).
+// The days asked for separately are shaded again on the scale of the last year: a day gets the
+// highest level whose smallest count in the last year it reaches.
+const least = [1, 2, 3, 4].map((level) => Math.min(...recent.days.filter((d) => d.level === level).map((d) => d.count)));
+for (const d of earlier) d.level = d.count === 0 ? 0 : Math.max(1, 1 + least.findLastIndex((n) => d.count >= n));
 if (earlier.length) days = [...new Map([...earlier, ...days].map((d) => [d.date, d])).values()].sort((x, y) => (x.date < y.date ? -1 : 1));
 
 // weeks run from Sunday to Saturday, as on GitHub
@@ -63,26 +71,31 @@ for (const d of days) {
   weeks.at(-1).push(d);
 }
 const out = { fetchedAt: new Date().toISOString().slice(0, 10), total: recent.total, weeks };
-// A token that cannot see the same calendar (no private contribution counts, say) would quietly
-// shrink the graph. Compare the days both files have, and keep the old file if the new one lost
-// more than a tenth of them.
+// An answer that is short, or from a token that cannot see the same calendar (no private
+// contribution counts, say), would quietly shrink the graph. The current file is kept unless the
+// new data has every day the site draws from it (SINCE onwards), and at least nine tenths of the
+// contributions on those days.
 const file = new URL('../src/data/contributions.json', import.meta.url);
+let old = null;
 try {
-  const old = JSON.parse(await readFile(file, 'utf8'));
-  const before = new Map(old.weeks.flat().map((d) => [d.date, d.count]));
-  let was = 0;
-  let now = 0;
-  for (const d of out.weeks.flat()) {
-    if (!before.has(d.date)) continue;
-    was += before.get(d.date);
-    now += d.count;
+  old = JSON.parse(await readFile(file, 'utf8'));
+} catch {
+  // no readable file yet: nothing to compare with
+}
+if (old) {
+  const fresh = new Map(out.weeks.flat().map((d) => [d.date, d.count]));
+  const drawn = old.weeks.flat().filter((d) => d.date >= SINCE);
+  const lost = drawn.filter((d) => !fresh.has(d.date));
+  if (lost.length) {
+    console.error(`Fetched data lacks ${lost.length} of the days the current file has (${lost[0].date} is one); keeping the current file`);
+    process.exit(1);
   }
+  const was = drawn.reduce((sum, d) => sum + d.count, 0);
+  const now = drawn.reduce((sum, d) => sum + fresh.get(d.date), 0);
   if (now < was * 0.9) {
     console.error(`Fetched data has ${now} contributions on days where the current file has ${was}; keeping the current file`);
     process.exit(1);
   }
-} catch {
-  // no readable file yet: nothing to compare with
 }
 await writeFile(file, JSON.stringify(out));
 console.log(`${out.total} contributions, ${out.weeks.length} weeks, as of ${out.fetchedAt}`);
