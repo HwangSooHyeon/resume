@@ -59,7 +59,9 @@ const ogImage = url('video/pyrenees-fog.jpg');
           window.__fade = e.viewTransition || null;
         });
 
-        // The language link of the other page left the reader's place here (chapter and block number).
+        // The language link normally changes the page in place (src/scripts/language.ts). When it
+        // could not, it worked as an ordinary link and left the reader's place here: the chapter,
+        // the block, and how far into that block the top of the screen was.
         var place = null;
         try {
           place = JSON.parse(sessionStorage.getItem('place') || 'null');
@@ -70,13 +72,16 @@ const ogImage = url('video/pyrenees-fog.jpg');
         window.__toPlace = function () {
           // After the first time, only settle again if the reader has not scrolled since.
           if (y !== null && Math.abs(scrollY - y) > 4) return;
-          var section = document.getElementById(place.id);
+          var section = place.id && document.getElementById(place.id);
           if (!section) return;
           var bar = document.querySelector('.top');
           if (bar) bar.classList.add('on-page');
           var prose = section.querySelector(':scope > .prose');
           var spot = (prose && prose.children[place.index]) || section;
           spot.scrollIntoView({ behavior: 'instant', block: 'start' });
+          // a picture that was half scrolled away stays half scrolled away
+          var into = (place.into || 0) * spot.getBoundingClientRect().height;
+          if (into >= 1) scrollBy({ top: into, behavior: 'instant' });
           y = scrollY;
         };
         // Hold the first frame until the whole page is parsed, then move there before it is drawn,
@@ -110,11 +115,11 @@ const ogImage = url('video/pyrenees-fog.jpg');
   </head>
   <body>
     <header class="top">
-      <a class="name" href="#top">{ui.name}</a>
+      <a class="name" href="#top" data-spy="top">{ui.name}</a>
       <div class="top-end">
         <nav aria-label={ui.navLabel}>
-          <a href="#story">{ui.navStory}</a>
-          <a href="#resume">{ui.navResume}</a>
+          <a href="#story" data-spy="story">{ui.navStory}</a>
+          <a href="#resume" data-spy="resume">{ui.navResume}</a>
         </nav>
         <a class="lang" href={otherHref} lang={ui.other.lang} hreflang={ui.other.lang} aria-label={ui.other.label}>
           <span class="full" aria-hidden="true">{ui.other.label}</span>
@@ -209,129 +214,12 @@ const ogImage = url('video/pyrenees-fog.jpg');
       <a href={otherHref} lang={ui.other.lang} hreflang={ui.other.lang}>{ui.other.label}</a>
     </footer>
 
+    <!-- What the page does once it is loaded: one file for each part, in src/scripts. -->
     <script>
-      // Colour theme: follows the system until the visitor picks one; the pick is remembered on this device.
-      const root = document.documentElement;
-      const systemDark = matchMedia('(prefers-color-scheme: dark)');
-      const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
-      const picked = () => {
-        try {
-          const t = localStorage.getItem('theme');
-          return t === 'light' || t === 'dark' ? t : null;
-        } catch {
-          return null;
-        }
-      };
-      const paint = (theme: string) => {
-        root.dataset.theme = theme;
-        document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
-          m.removeAttribute('media');
-          m.content = theme === 'dark' ? '#111312' : '#f2f3f0';
-        });
-        toggle?.setAttribute('aria-label', (theme === 'dark' ? toggle.dataset.toLight : toggle.dataset.toDark) ?? '');
-      };
-      paint(root.dataset.theme ?? (systemDark.matches ? 'dark' : 'light'));
-      // A change of theme is a short cross-fade of the whole page where the browser can do it
-      // (and the visitor has not asked for less motion); otherwise it is immediate.
-      type Fade = { skipTransition(): void; finished: Promise<unknown> };
-      const fades = window as Window & { __fade?: Fade | null };
-      const calm = matchMedia('(prefers-reduced-motion: reduce)');
-      const change = (theme: string) => {
-        const start = (document as Document & { startViewTransition?: (update: () => void) => Fade }).startViewTransition;
-        if (calm.matches || !start) return paint(theme);
-        const fade = start.call(document, () => paint(theme));
-        fades.__fade = fade;
-        fade.finished.catch(() => {}).then(() => {
-          if (fades.__fade === fade) fades.__fade = null;
-        });
-      };
-      // While the page cross-fades, the browser sends a click to the root element, not to what is
-      // under the pointer. End the fade and hand the click to the element that was meant.
-      addEventListener('click', (e) => {
-        const fade = fades.__fade;
-        if (!fade || e.target !== root) return;
-        fades.__fade = null;
-        fade.skipTransition();
-        const meant = document.elementFromPoint(e.clientX, e.clientY);
-        if (meant instanceof HTMLElement && meant !== root) meant.click();
-        else meant?.closest<HTMLElement>('a, button, summary')?.click();
-      });
-      toggle?.addEventListener('click', () => {
-        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-        try {
-          // Picking what the system already says goes back to following the system.
-          if (next === (systemDark.matches ? 'dark' : 'light')) localStorage.removeItem('theme');
-          else localStorage.setItem('theme', next);
-        } catch {}
-        change(next);
-      });
-      systemDark.addEventListener('change', (e) => {
-        if (!picked()) change(e.matches ? 'dark' : 'light');
-      });
-
-      // The top bar follows the scroll. Over the opening footage it is see-through;
-      // once that footage has scrolled away it takes the page colour.
-      const bar = document.querySelector<HTMLElement>('.top');
-      const hero = document.querySelector('.hero');
-      if (bar && hero) {
-        new IntersectionObserver(([e]) => bar.classList.toggle('on-page', !e.isIntersecting), {
-          rootMargin: `-${bar.offsetHeight}px 0px 0px 0px`,
-        }).observe(hero);
-      }
-
-      // Switching language keeps the reader's place. Both languages have the same chapters and
-      // the same blocks in the same order, so "chapter 6, block 12" means the same spot in each.
-      // The spot travels in sessionStorage and is read by the script in <head> of the other page;
-      // only when storage is unavailable does the link fall back to the chapter's own anchor.
-      const PLACE = 'place';
-      const topEdge = () => (bar?.offsetHeight ?? 0) + 12;
-      const lastAbove = (els: Element[]) => els.filter((el) => el.getBoundingClientRect().top <= topEdge()).at(-1);
-      document.querySelectorAll<HTMLAnchorElement>('a[hreflang]').forEach((a) =>
-        a.addEventListener('click', () => {
-          const section = lastAbove([...document.querySelectorAll('.chapter, #resume')]);
-          if (!section) return;
-          const block = lastAbove([...section.querySelectorAll(':scope > .prose > *')]);
-          const index = block ? [...block.parentElement!.children].indexOf(block) : -1;
-          try {
-            sessionStorage.setItem(PLACE, JSON.stringify({ id: section.id, index, at: Date.now() }));
-          } catch {
-            a.hash = section.id;
-          }
-        }),
-      );
-      // Arriving: the script in <head> goes to the place before the first frame where the browser
-      // supports it. Here it runs once more for browsers that do not, and again when loading ends,
-      // in case late layout (a font arriving) moved the spot.
-      const toPlace = (window as Window & { __toPlace?: () => void }).__toPlace;
-      if (toPlace) {
-        toPlace();
-        if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(toPlace), { once: true });
-      }
-
-      // Clips play only while on screen. Visitors who asked for less motion or less data
-      // keep the still poster and get ordinary controls instead.
-      const clips = document.querySelectorAll<HTMLVideoElement>('[data-clip]');
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches || conn?.saveData === true;
-      // A moving drawing (animated WebP) already falls back to its still for reduced motion;
-      // on data saving, drop the moving source before the lazy image loads.
-      if (conn?.saveData === true) document.querySelectorAll('source[data-anim]').forEach((s) => s.remove());
-      if (still) {
-        // Background footage stays a still picture; clips inside the story get controls.
-        clips.forEach((v) => (v.controls = !v.classList.contains('cover')));
-      } else {
-        const io = new IntersectionObserver(
-          (entries) => {
-            for (const e of entries) {
-              const v = e.target as HTMLVideoElement;
-              if (e.isIntersecting) v.play().catch(() => {});
-              else v.pause();
-            }
-          },
-          { rootMargin: '160px 0px', threshold: 0.05 },
-        );
-        clips.forEach((v) => io.observe(v));
-      }
+      import '../scripts/theme';
+      import '../scripts/bar';
+      import '../scripts/clips';
+      import '../scripts/language';
     </script>
   </body>
 </html>

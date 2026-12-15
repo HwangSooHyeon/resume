@@ -208,13 +208,45 @@ a:hover {
 }
 
 .top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   text-decoration: none;
 }
 
-.top a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
+/* Every control in the bar answers the same way: a short accent line under it. The line stays
+   under the part of the page the reader is in (aria-current, kept in step with the scroll by
+   src/scripts/bar.ts), and shows under a control while it is pressed or under the pointer. A touch
+   leaves nothing behind: no grey tap box, and no hover that sticks until the next tap. */
+.top a,
+.theme-toggle {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.top a::after,
+.theme-toggle::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 0.78rem);
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+.top a[aria-current]::after,
+.top a:active::after,
+.theme-toggle:active::after {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .top a:hover::after,
+  .theme-toggle:hover::after {
+    opacity: 1;
+  }
 }
 
 .top .name {
@@ -229,11 +261,11 @@ a:hover {
   gap: 1.5rem;
 }
 
-/* the other language, then the light and dark switch */
-.top .lang {
-  padding-left: 1.5rem;
-  border-left: 1px solid color-mix(in srgb, currentColor 32%, transparent);
-  line-height: 1.2;
+/* a hairline closes the page links; then the other language and the light and dark switch.
+   The line is drawn by the links' group so that the language link is exactly as wide as its word. */
+.top nav {
+  padding-right: 1.5rem;
+  background: linear-gradient(color-mix(in srgb, currentColor 32%, transparent) 0 0) right center / 1px 1.15em no-repeat;
 }
 
 .top .lang .short {
@@ -258,12 +290,9 @@ a:hover {
   display: grid;
 }
 
-.theme-toggle:hover {
-  background: color-mix(in srgb, currentColor 16%, transparent);
-}
-
-.theme-toggle:active {
-  transform: scale(0.94);
+/* the line sits under the icon, not under the whole 40px target */
+.theme-toggle::after {
+  inset-inline: 0.625rem;
 }
 
 .theme-toggle .icon {
@@ -297,8 +326,8 @@ a:hover {
     gap: 1rem;
   }
 
-  .top .lang {
-    padding-left: 1rem;
+  .top nav {
+    padding-right: 1rem;
   }
 
   .top .lang .full {
@@ -321,8 +350,8 @@ a:hover {
     gap: 0.75rem;
   }
 
-  .top .lang {
-    padding-left: 0.75rem;
+  .top nav {
+    padding-right: 0.75rem;
   }
 }
 
@@ -330,11 +359,6 @@ a:hover {
 @media (max-width: 340px) {
   .top nav {
     display: none;
-  }
-
-  .top .lang {
-    padding-left: 0;
-    border-left: 0;
   }
 }
 
@@ -1103,7 +1127,9 @@ a:hover {
 
 /* ---------- motion ---------- */
 
-/* Changing the language (a new page) or light and dark is a short cross-fade, not a cut. */
+/* Changing the language or light and dark is a short cross-fade, not a cut. src/scripts/language.ts
+   changes the language in place; `navigation: auto` covers the case where it had to open the
+   other page instead. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
