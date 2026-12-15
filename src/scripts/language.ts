@@ -130,12 +130,15 @@ const leave = (href: string) => {
     // no storage: at least the chapter's own anchor
     if (section) to.hash = section.id;
   }
-  location.assign(to.href);
+  // When the change in place broke off half way, the address is already the other page's and
+  // has its own step in the history: load the page into that step.
+  if (to.pathname === location.pathname) location.replace(to.href);
+  else location.assign(to.href);
 };
 
 const links = [...document.querySelectorAll<HTMLAnchorElement>('a[hreflang]')];
-// Fetch the page the link points to while the browser has nothing to do: once this page
-// has loaded, and again after each change of language.
+// Fetch the page the link points to while the browser has nothing to do, once this page has
+// loaded. (After a change of language both pages are at hand: see `put`.)
 const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 800));
 const ahead = () => {
   if (!saver && links[0]) idle(() => void page(links[0].href).catch(() => {}));
@@ -152,6 +155,12 @@ document.body.append(said);
 // browser itself puts the reader where they were on that step, so the page is not moved here.
 const put = (other: Document, href: string, back = false) => {
   const moved = back ? null : hold();
+  // The page being left is kept as it is now, under the address the link will point back to.
+  // Back then has it at hand: were it fetched again, the browser would put the reader at the
+  // remembered place while the page was still in the other language, and that place would be
+  // somewhere else once the words changed.
+  const behind = new URL(other.querySelector('a[hreflang]')?.getAttribute('href') ?? '', location.href).href;
+  if (!pages.has(behind)) pages.set(behind, Promise.resolve(document.cloneNode(true) as Document));
   // Before the page changes, so that the place the browser remembers for the step being left
   // is measured in that step's own language.
   if (!back) history.pushState(history.state, '', href);
@@ -176,8 +185,6 @@ const put = (other: Document, href: string, back = false) => {
     settle();
     requestAnimationFrame(settle);
   }
-  // the link now points back: have that page ready too
-  ahead();
 };
 let turning = false;
 const turn = async (href: string) => {
@@ -186,7 +193,10 @@ const turn = async (href: string) => {
   try {
     const slow = new Promise<never>((_, no) => setTimeout(no, 800));
     const other = await Promise.race([page(href), slow]);
+    const from = location.href;
     crossFade(() => {
+      // Back or Forward since the press: that wins, and the page stays as it is
+      if (location.href !== from) return;
       try {
         put(other, href);
       } catch {
@@ -217,16 +227,33 @@ else addEventListener('load', ahead, { once: true });
 // Back or Forward onto a step in the other language (the address is then the page the link
 // points to): show what the address says, at once and without a fade. When that page cannot be
 // had, load it as an ordinary page.
+// The browser puts the reader where they were on that step, right after this is called. The
+// page is normally at hand and changed before that. When it has to be fetched first (after a
+// reload, say), the browser places the reader while the page is still in the other language:
+// so the place it chose is read (it is made to go there at once, not as a smooth scroll) and
+// kept when the words change.
 const same = (a: string, b: string) => a.replace(/index\.html$/, '') === b.replace(/index\.html$/, '');
-addEventListener('popstate', async () => {
+const agree = async () => {
   const link = links[0];
   if (!link || !same(link.pathname, location.pathname)) return;
+  root.style.scrollBehavior = 'auto';
+  const placed = new Promise<number>((done) => requestAnimationFrame(() => done(scrollY)));
   try {
     const other = await page(link.href);
-    if (same(link.pathname, location.pathname)) put(other, location.href, true);
+    if (!same(link.pathname, location.pathname)) return;
+    put(other, location.href, true);
+    const y = await placed;
+    if (Math.abs(scrollY - y) >= 1) scrollTo({ top: y, behavior: 'instant' });
   } catch {
     location.reload();
+  } finally {
+    root.style.scrollBehavior = '';
   }
+};
+addEventListener('popstate', agree);
+// The same for a page the browser kept in memory and brings back as it was left.
+addEventListener('pageshow', (e) => {
+  if (e.persisted) agree();
 });
 // Arriving through the fall-back: the script in <head> goes to the place before the first
 // frame where the browser supports it. Here it runs once more for browsers that do not,
