@@ -85,6 +85,9 @@ try {
 if (old) {
   const fresh = new Map(out.weeks.flat().map((d) => [d.date, d.count]));
   const drawn = old.weeks.flat().filter((d) => d.date >= SINCE);
+  // The current file's last day may be one the new data does not have yet: a file fetched in
+  // Korea in the morning ends a day ahead of a calendar that counts its days in UTC.
+  if (drawn.length && !fresh.has(drawn.at(-1).date)) drawn.pop();
   const lost = drawn.filter((d) => !fresh.has(d.date));
   if (lost.length) {
     console.error(`Fetched data lacks ${lost.length} of the days the current file has (${lost[0].date} is one); keeping the current file`);

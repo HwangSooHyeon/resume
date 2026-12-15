@@ -40,8 +40,8 @@ jobs:
       # The graph is drawn from src/data/contributions.json. Fetch today's numbers first.
       # The fetched file is not committed, so the committed one grows old. When the refresh fails
       # (GitHub cannot be reached, or the answer looks wrong):
-      # - on the daily run and a run by hand, the run stops there. The site keeps the last deploy
-      #   and its graph, and the failed run is reported to the owner.
+      # - on the daily run and a run by hand, the run stops there and shows as failed. The site
+      #   keeps the last deploy and its graph. (GitHub notifies whoever last changed the schedule.)
       # - after a push, the build goes on with the committed file, so that the change is still
       #   published. The graph then ends where that file ends until the next daily run.
       - name: Refresh contribution data
