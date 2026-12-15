@@ -190,13 +190,14 @@ let turning = false;
 const turn = async (href: string) => {
   if (turning) return;
   turning = true;
+  // Back or Forward between the press and the change wins: the page then stays as it is.
+  const from = location.href;
+  const still = () => location.href === from;
   try {
     const slow = new Promise<never>((_, no) => setTimeout(no, 800));
     const other = await Promise.race([page(href), slow]);
-    const from = location.href;
     crossFade(() => {
-      // Back or Forward since the press: that wins, and the page stays as it is
-      if (location.href !== from) return;
+      if (!still()) return;
       try {
         put(other, href);
       } catch {
@@ -204,7 +205,7 @@ const turn = async (href: string) => {
       }
     });
   } catch {
-    leave(href);
+    if (still()) leave(href);
   } finally {
     turning = false;
   }
@@ -231,19 +232,28 @@ else addEventListener('load', ahead, { once: true });
 // page is normally at hand and changed before that. When it has to be fetched first (after a
 // reload, say), the browser places the reader while the page is still in the other language:
 // so the place it chose is read (it is made to go there at once, not as a smooth scroll) and
-// kept when the words change.
+// kept when the words change, unless the reader has moved on by then.
 const same = (a: string, b: string) => a.replace(/index\.html$/, '') === b.replace(/index\.html$/, '');
 const agree = async () => {
   const link = links[0];
   if (!link || !same(link.pathname, location.pathname)) return;
   root.style.scrollBehavior = 'auto';
-  const placed = new Promise<number>((done) => requestAnimationFrame(() => done(scrollY)));
+  // where the browser put the reader: known from the next frame on
+  let placed = NaN;
+  const frame = new Promise<void>((done) =>
+    requestAnimationFrame(() => {
+      placed = scrollY;
+      done();
+    }),
+  );
   try {
     const other = await page(link.href);
     if (!same(link.pathname, location.pathname)) return;
+    // the page came late, and the reader is still where the browser put them
+    const keep = Math.abs(scrollY - placed) < 2;
     put(other, location.href, true);
-    const y = await placed;
-    if (Math.abs(scrollY - y) >= 1) scrollTo({ top: y, behavior: 'instant' });
+    if (keep) scrollTo({ top: placed, behavior: 'instant' });
+    await frame;
   } catch {
     location.reload();
   } finally {
