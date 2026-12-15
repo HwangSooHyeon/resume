@@ -6,6 +6,8 @@
 // The reader stays where they are. The picture or clip that fills the most of the screen
 // does not move while the text around it changes length; with mostly text on screen, the
 // line under the bar stays in the same paragraph, as far into it as it was.
+// A press on the link is a step in the browser's history, as opening the other page was:
+// Back returns to the language before it, again in place.
 // If the other page cannot be had quickly (offline, or the site was updated since this
 // page was opened), the link works as an ordinary link: the reader's place travels in
 // sessionStorage and the script in <head> of the other page (Page.astro) goes back to it.
@@ -139,8 +141,20 @@ const ahead = () => {
   if (!saver && links[0]) idle(() => void page(links[0].href).catch(() => {}));
 };
 
-const put = (other: Document, href: string) => {
-  const moved = hold();
+// A page that opens is announced to a screen reader by its title; a page changed in place is
+// not. This says the new title, in the new language.
+const said = document.createElement('p');
+said.className = 'sr-only';
+said.setAttribute('aria-live', 'polite');
+document.body.append(said);
+
+// `back` is a change made by Back or Forward: the address is already the other page's, and the
+// browser itself puts the reader where they were on that step, so the page is not moved here.
+const put = (other: Document, href: string, back = false) => {
+  const moved = back ? null : hold();
+  // Before the page changes, so that the place the browser remembers for the step being left
+  // is measured in that step's own language.
+  if (!back) history.pushState(history.state, '', href);
   for (const s of PARTS) morph(document.querySelector(s)!, other.querySelector(s)!);
   for (const s of HEAD) {
     const a = document.querySelector(s);
@@ -149,16 +163,19 @@ const put = (other: Document, href: string) => {
   }
   root.lang = other.documentElement.lang;
   document.title = other.title;
-  history.replaceState(history.state, '', href);
+  said.lang = root.lang;
+  said.textContent = document.title;
   // the light and dark switch says its name in the new language
   paint(root.dataset.theme ?? 'light');
   tend();
-  const settle = () => {
-    const d = moved();
-    if (d && Math.abs(d) >= 0.5) scrollBy({ top: d, behavior: 'instant' });
-  };
-  settle();
-  requestAnimationFrame(settle);
+  if (moved) {
+    const settle = () => {
+      const d = moved();
+      if (d && Math.abs(d) >= 0.5) scrollBy({ top: d, behavior: 'instant' });
+    };
+    settle();
+    requestAnimationFrame(settle);
+  }
   // the link now points back: have that page ready too
   ahead();
 };
@@ -197,6 +214,20 @@ for (const a of links) {
 }
 if (document.readyState === 'complete') ahead();
 else addEventListener('load', ahead, { once: true });
+// Back or Forward onto a step in the other language (the address is then the page the link
+// points to): show what the address says, at once and without a fade. When that page cannot be
+// had, load it as an ordinary page.
+const same = (a: string, b: string) => a.replace(/index\.html$/, '') === b.replace(/index\.html$/, '');
+addEventListener('popstate', async () => {
+  const link = links[0];
+  if (!link || !same(link.pathname, location.pathname)) return;
+  try {
+    const other = await page(link.href);
+    if (same(link.pathname, location.pathname)) put(other, location.href, true);
+  } catch {
+    location.reload();
+  }
+});
 // Arriving through the fall-back: the script in <head> goes to the place before the first
 // frame where the browser supports it. Here it runs once more for browsers that do not,
 // and again when loading ends, in case late layout (a font arriving) moved the spot.

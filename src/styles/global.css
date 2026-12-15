@@ -698,6 +698,15 @@ a:hover {
   white-space: nowrap;
 }
 
+/* What the page says to a screen reader when the language changes in place
+   (src/scripts/language.ts). Fixed, so that it adds nothing to the page's height. */
+.sr-only[aria-live] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+}
+
 /* ---------- media ---------- */
 
 .prose > .media {
