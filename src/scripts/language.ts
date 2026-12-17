@@ -6,8 +6,9 @@
 // The reader stays where they are. The picture or clip that fills the most of the screen
 // does not move while the text around it changes length; with mostly text on screen, the
 // line under the bar stays in the same paragraph, as far into it as it was.
-// A press on the link is a step in the browser's history, as opening the other page was:
-// Back returns to the language before it, again in place.
+// The language is the reader's choice, as the light or dark theme is, and not a step in the
+// browser's history: a press changes the address of the step the reader is on, and Back
+// leaves the page as it would have without the press.
 // If the other page cannot be had quickly (offline, or the site was updated since this
 // page was opened), the link works as an ordinary link: the reader's place travels in
 // sessionStorage and the script in <head> of the other page (Page.astro) goes back to it.
@@ -49,7 +50,9 @@ const dress = (from: Element, to: Element, only?: string[]) => {
 };
 const file = (v: Element) => [v.getAttribute('poster'), ...[...v.querySelectorAll('source')].map((s) => `${s.getAttribute('src')} ${s.getAttribute('media')}`)].join('|');
 const dropped = (n: Node) => saver && n instanceof Element && n.matches('source[data-anim]');
-const morph = (from: Node, to: Node) => {
+// `brief` is a change that is undone before it is seen (see `agree`), made for the length of
+// the text: pictures and clips take up the same room in both languages and are left alone.
+const morph = (from: Node, to: Node, brief = false) => {
   if (from.nodeType !== to.nodeType || from.nodeName !== to.nodeName) {
     (from as ChildNode).replaceWith(document.importNode(to, true));
     return;
@@ -59,6 +62,7 @@ const morph = (from: Node, to: Node) => {
     return;
   }
   if (!(from instanceof Element) || !(to instanceof Element)) return;
+  if (brief && from.matches('img, video, source')) return;
   const clip = from instanceof HTMLVideoElement;
   // the same clip in both languages: only its description changes
   if (clip && file(from) === file(to)) return dress(from, to, ['aria-label', 'aria-hidden']);
@@ -68,7 +72,7 @@ const morph = (from: Node, to: Node) => {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     if (!b[i]) a[i].remove();
     else if (!a[i]) from.append(document.importNode(b[i], true));
-    else morph(a[i], b[i]);
+    else morph(a[i], b[i], brief);
   }
   // a clip recorded once for each language: the other file takes its place
   if (clip) reload(from);
@@ -130,15 +134,13 @@ const leave = (href: string) => {
     // no storage: at least the chapter's own anchor
     if (section) to.hash = section.id;
   }
-  // When the change in place broke off half way, the address is already the other page's and
-  // has its own step in the history: load the page into that step.
-  if (to.pathname === location.pathname) location.replace(to.href);
-  else location.assign(to.href);
+  // In the place of this step in the history, as a change in place would have been.
+  location.replace(to.href);
 };
 
 const links = [...document.querySelectorAll<HTMLAnchorElement>('a[hreflang]')];
 // Fetch the page the link points to while the browser has nothing to do, once this page has
-// loaded. (After a change of language both pages are at hand: see `put`.)
+// loaded. (After a change of language both pages are at hand: see `swap`.)
 const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 800));
 const ahead = () => {
   if (!saver && links[0]) idle(() => void page(links[0].href).catch(() => {}));
@@ -151,20 +153,13 @@ said.className = 'sr-only';
 said.setAttribute('aria-live', 'polite');
 document.body.append(said);
 
-// `back` is a change made by Back or Forward: the address is already the other page's, and the
-// browser itself puts the reader where they were on that step, so the page is not moved here.
-const put = (other: Document, href: string, back = false) => {
-  const moved = back ? null : hold();
-  // The page being left is kept as it is now, under the address the link will point back to.
-  // Back then has it at hand: were it fetched again, the browser would put the reader at the
-  // remembered place while the page was still in the other language, and that place would be
-  // somewhere else once the words changed.
+// The page becomes the other one: its words and pictures, its head, its language.
+const swap = (other: Document, brief = false) => {
+  // The page being left is kept as it is now, under the address the link will point back to:
+  // from here on both pages are at hand, and neither is fetched again (see `agree`).
   const behind = new URL(other.querySelector('a[hreflang]')?.getAttribute('href') ?? '', location.href).href;
   if (!pages.has(behind)) pages.set(behind, Promise.resolve(document.cloneNode(true) as Document));
-  // Before the page changes, so that the place the browser remembers for the step being left
-  // is measured in that step's own language.
-  if (!back) history.pushState(history.state, '', href);
-  for (const s of PARTS) morph(document.querySelector(s)!, other.querySelector(s)!);
+  for (const s of PARTS) morph(document.querySelector(s)!, other.querySelector(s)!, brief);
   for (const s of HEAD) {
     const a = document.querySelector(s);
     const b = other.querySelector(s);
@@ -172,19 +167,20 @@ const put = (other: Document, href: string, back = false) => {
   }
   root.lang = other.documentElement.lang;
   document.title = other.title;
-  said.lang = root.lang;
-  said.textContent = document.title;
   // the light and dark switch says its name in the new language
   paint(root.dataset.theme ?? 'light');
   tend();
-  if (moved) {
-    const settle = () => {
-      const d = moved();
-      if (d && Math.abs(d) >= 0.5) scrollBy({ top: d, behavior: 'instant' });
-    };
-    settle();
-    requestAnimationFrame(settle);
-  }
+};
+// The same, with the reader kept where they are.
+const put = (other: Document) => {
+  const moved = hold();
+  swap(other);
+  const settle = () => {
+    const d = moved();
+    if (d && Math.abs(d) >= 0.5) scrollBy({ top: d, behavior: 'instant' });
+  };
+  settle();
+  requestAnimationFrame(settle);
 };
 let turning = false;
 const turn = async (href: string) => {
@@ -199,7 +195,11 @@ const turn = async (href: string) => {
     crossFade(() => {
       if (!still()) return;
       try {
-        put(other, href);
+        put(other);
+        // the step the reader is on is now the other page's: no step is added
+        history.replaceState(history.state, '', href);
+        said.lang = root.lang;
+        said.textContent = document.title;
       } catch {
         leave(href);
       }
@@ -225,39 +225,68 @@ for (const a of links) {
 }
 if (document.readyState === 'complete') ahead();
 else addEventListener('load', ahead, { once: true });
-// Back or Forward onto a step in the other language (the address is then the page the link
-// points to): show what the address says, at once and without a fade. When that page cannot be
-// had, load it as an ordinary page.
-// The browser puts the reader where they were on that step, right after this is called. The
-// page is normally at hand and changed before that. When it has to be fetched first (after a
-// reload, say), the browser places the reader while the page is still in the other language:
-// so the place it chose is read (it is made to go there at once, not as a smooth scroll) and
-// kept when the words change, unless the reader has moved on by then.
+// A link within the page ("Story", "Résumé") does add a step to the history, and a step keeps
+// the address it was made at. Back or Forward onto one made before the language was changed
+// arrives at the other page's address (the one the language link points to). The reader's
+// language stays: the step's address is changed to it.
+// The reader's place on that step is another matter. The browser remembers it as a distance
+// down the page, measured while the page was in the other language and its text had another
+// length. So the page is put in that language for a moment, the browser places the reader
+// (in Chrome right after this is called), and the page is changed back around that place: all
+// of it before the next frame is drawn.
+// When the other page has to be fetched first (after a reload, say), the browser has placed
+// the reader by then. The distance it chose is read (it is made to go there at once, not as a
+// smooth scroll) and used in the same way, unless the reader has moved on. Without the other
+// page the reader keeps their language but not their place.
 const same = (a: string, b: string) => a.replace(/index\.html$/, '') === b.replace(/index\.html$/, '');
+// the address of the page as it is shown
+const own = () => new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).pathname;
+// while a step is being put right: the address of the reader's page
+let mine = '';
 const agree = async () => {
   const link = links[0];
-  if (!link || !same(link.pathname, location.pathname)) return;
-  root.style.scrollBehavior = 'auto';
-  // where the browser put the reader: known from the next frame on
+  const first = !mine;
+  if (!link || (first && !same(link.pathname, location.pathname))) return;
+  if (first) mine = own();
+  const to = mine;
+  // Where the browser put the reader is known from the next frame on. The step's address is
+  // changed then and not before, so as not to get in the browser's way.
   let placed = NaN;
   const frame = new Promise<void>((done) =>
     requestAnimationFrame(() => {
       placed = scrollY;
-      done();
+      try {
+        if (!same(to, location.pathname)) history.replaceState(history.state, '', to + location.hash);
+      } finally {
+        done();
+      }
     }),
   );
+  // One step at a time: a step arrived at while another is being put right gets its address,
+  // and the place the browser gave it.
+  if (!first) return;
+  root.style.scrollBehavior = 'auto';
+  // A browser may place the reader before this is called (Chrome does it after). The text
+  // must then change length without the browser moving the page to make up for it (scroll
+  // anchoring).
+  root.style.overflowAnchor = 'none';
   try {
-    const other = await page(link.href);
-    if (!same(link.pathname, location.pathname)) return;
-    // the page came late, and the reader is still where the browser put them
-    const keep = Math.abs(scrollY - placed) < 2;
-    put(other, location.href, true);
-    if (keep) scrollTo({ top: placed, behavior: 'instant' });
+    const there = await page(link.href).catch(() => null);
+    const late = !Number.isNaN(placed);
+    if (there && (!late || Math.abs(scrollY - placed) < 2)) {
+      swap(there, true);
+      if (late) scrollTo({ top: placed, behavior: 'instant' });
+      else await frame;
+      if (!same(own(), to)) put(await page(links[0].href));
+    }
     await frame;
   } catch {
-    location.reload();
+    // the page is neither one nor the other: load the reader's own
+    location.replace(to + location.hash);
   } finally {
     root.style.scrollBehavior = '';
+    root.style.overflowAnchor = '';
+    mine = '';
   }
 };
 addEventListener('popstate', agree);
